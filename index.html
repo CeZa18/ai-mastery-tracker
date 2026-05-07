@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Cesar's Local AI Mastery Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              bg: { DEFAULT: '#0f1117', card: '#1a1d27', elevated: '#222531' },
+              accent: { blue: '#3b82f6', cyan: '#06b6d4', blueDark: '#2563eb' },
+              success: '#10b981',
+              warning: '#f59e0b',
+              danger: '#ef4444',
+              txt: { primary: '#ffffff', secondary: '#e2e8f0', muted: '#94a3b8', dim: '#64748b' }
+            },
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+          }
+        }
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #0f1117; --card: #1a1d27; --elevated: #222531;
+        --accent-blue: #3b82f6; --accent-cyan: #06b6d4;
+        --border: rgba(255,255,255,0.08); --border-hover: rgba(255,255,255,0.15);
+      }
+      * { box-sizing: border-box; }
+      body { background: var(--bg); color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: var(--bg); }
+      ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+      .card-border { border: 1px solid var(--border); }
+      .card-border:hover { border-color: var(--border-hover); }
+      .milestone-body { max-height: 0; overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease; opacity: 0; }
+      .milestone-body.expanded { max-height: 3000px; opacity: 1; }
+      .chevron-icon { transition: transform 0.3s ease; }
+      .chevron-icon.rotated { transform: rotate(180deg); }
+      .progress-gradient { background: linear-gradient(90deg, #ef4444 0%, #f59e0b 40%, #10b981 80%); }
+      .tab-active { background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan)); color: #fff; }
+      .tab-inactive { background: var(--elevated); color: #94a3b8; }
+      .tab-inactive:hover { color: #e2e8f0; background: #2a2d3a; }
+      .celebration-banner {
+        background: linear-gradient(135deg, #065f46, #10b981, #34d399);
+        animation: celebrateShine 2s ease-in-out infinite;
+      }
+      @keyframes celebrateShine { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+      @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+      .fade-slide-in { animation: fadeSlideIn 0.3s ease; }
+      .note-area { max-height: 0; overflow: hidden; transition: max-height 0.3s ease, opacity 0.2s ease; opacity: 0; }
+      .note-area.open { max-height: 200px; opacity: 1; }
+      .btn-hover { transition: all 0.15s ease; }
+      .btn-hover:hover { filter: brightness(1.15); transform: scale(1.02); }
+      .btn-hover:active { transform: scale(0.98); }
+      input[type="checkbox"] {
+        appearance: none; -webkit-appearance: none;
+        width: 20px; height: 20px; border-radius: 5px;
+        border: 2px solid #475569; background: transparent;
+        cursor: pointer; transition: all 0.2s ease;
+        flex-shrink: 0; position: relative;
+      }
+      input[type="checkbox"]:checked { background: var(--accent-blue); border-color: var(--accent-blue); }
+      input[type="checkbox"]:checked::after {
+        content: ''; position: absolute; left: 5px; top: 2px;
+        width: 6px; height: 10px;
+        border: solid white; border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      .toggle-track {
+        width: 44px; height: 24px; border-radius: 12px;
+        background: #374151; cursor: pointer;
+        transition: background 0.2s ease; position: relative;
+      }
+      .toggle-track.active { background: var(--accent-blue); }
+      .toggle-thumb {
+        width: 18px; height: 18px; border-radius: 50%;
+        background: white; position: absolute; top: 3px; left: 3px;
+        transition: transform 0.2s ease;
+      }
+      .toggle-track.active .toggle-thumb { transform: translateX(20px); }
+      .status-locked { background: #374151; color: #94a3b8; }
+      .status-progress { background: rgba(59,130,246,0.2); color: #60a5fa; }
+      .status-complete { background: rgba(16,185,129,0.2); color: #34d399; }
+      .metric-input {
+        background: var(--elevated); border: 1px solid var(--border);
+        border-radius: 8px; color: #e2e8f0; padding: 10px 12px;
+        width: 100%; font-size: 14px; transition: border-color 0.2s;
+      }
+      .metric-input:focus { outline: none; border-color: var(--accent-blue); }
+      .metric-input::placeholder { color: #64748b; }
+      select.metric-input { cursor: pointer; }
+      textarea.metric-input { resize: vertical; min-height: 100px; }
+      .log-card { animation: fadeSlideIn 0.3s ease; }
+    </style>
+  </head>
+  <body class="min-h-screen pb-8">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-40 bg-bg/95 backdrop-blur-md border-b border-white/[0.06]">
+      <div class="max-w-5xl mx-auto px-4 md:px-6 py-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 class="text-xl md:text-2xl font-bold text-txt-primary flex items-center gap-2">
+              🧠 Local AI Mastery Tracker
+            </h1>
+            <p class="text-xs md:text-sm text-txt-muted mt-0.5">Ollama · Netdata · CrewAI</p>
+          </div>
+          <div class="flex items-center gap-3 text-sm">
+            <span id="progress-label" class="text-txt-muted font-medium tabular-nums whitespace-nowrap">0 / 49 tasks</span>
+            <span id="progress-pct" class="text-txt-primary font-bold tabular-nums">0%</span>
+          </div>
+        </div>
+        <div class="mt-3 w-full h-3 rounded-full bg-bg-elevated overflow-hidden card-border">
+          <div id="overall-progress-bar" class="h-full rounded-full transition-all duration-500 progress-gradient" style="width: 0%"></div>
+        </div>
+        <div class="flex mt-4 gap-2">
+          <button id="tab-milestones" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 tab-active btn-hover flex items-center justify-center gap-2">
+            <i data-lucide="flag" class="w-4 h-4"></i> Milestones
+          </button>
+          <button id="tab-observations" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 tab-inactive btn-hover flex items-center justify-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i> Observation Log
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 md:px-6 mt-6">
+      <!-- Milestones View -->
+      <section id="view-milestones">
+        <div id="milestones-container" class="space-y-4"></div>
+      </section>
+
+      <!-- Observation Log View -->
+      <section id="view-observations" class="hidden">
+        <div class="bg-bg-card rounded-2xl card-border p-5 md:p-7">
+          <h2 class="text-lg font-bold text-txt-primary mb-1 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-5 h-5 text-accent-cyan"></i>
+            New Observation Entry
+          </h2>
+          <p class="text-xs text-txt-dim mb-5">Log your Netdata observations during experiments</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-txt-muted mb-1.5 uppercase tracking-wide">Experiment Name</label>
+              <input id="log-name" type="text" class="metric-input" placeholder="e.g. mistral 7B inference test" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-txt-muted mb-1.5 uppercase tracking-wide">Model Used</label>
+              <select id="log-model" class="metric-input">
+                <option value="">Select model...</option>
+                <option value="llama3.1">llama3.1</option>
+                <option value="mistral">mistral</option>
+                <option value="codellama">codellama</option>
+                <option value="llava">llava</option>
+                <option value="deepseek-coder">deepseek-coder</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-txt-muted mb-1.5 uppercase tracking-wide">Date</label>
+              <input id="log-date" type="date" class="metric-input" />
+            </div>
+          </div>
+
+          <div class="mt-5 pt-5 border-t border-white/[0.06]">
+            <h3 class="text-sm font-bold text-txt-secondary mb-3 flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-accent-blue"></i>
+              Netdata Metrics
+            </h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">Peak CPU %</label>
+                <input id="log-cpu" type="number" min="0" max="100" class="metric-input" placeholder="0–100" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">CPU iowait %</label>
+                <input id="log-iowait" type="number" min="0" max="100" class="metric-input" placeholder="0–100" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">Peak RAM (GB)</label>
+                <input id="log-ram" type="number" min="0" step="0.1" class="metric-input" placeholder="e.g. 12.5" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">GPU Util %</label>
+                <input id="log-gpu" type="number" min="0" max="100" class="metric-input" placeholder="N/A if no GPU" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">GPU VRAM (GB)</label>
+                <input id="log-vram" type="number" min="0" step="0.1" class="metric-input" placeholder="N/A if no GPU" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">GPU Temp °C</label>
+                <input id="log-gputemp" type="number" min="0" class="metric-input" placeholder="N/A if no GPU" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">Swap Active?</label>
+                <div id="toggle-swap" class="toggle-track mt-1" data-value="no">
+                  <div class="toggle-thumb"></div>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-txt-dim mb-1">Disk I/O Spike?</label>
+                <div id="toggle-diskio" class="toggle-track mt-1" data-value="no">
+                  <div class="toggle-thumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-txt-muted mb-1.5 uppercase tracking-wide">Observations / Notes</label>
+              <textarea id="log-notes" class="metric-input" placeholder="What did you notice? Any bottlenecks? How did the response quality compare?"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-txt-muted mb-1.5 uppercase tracking-wide">Milestone Tag</label>
+              <select id="log-milestone" class="metric-input">
+                <option value="M0">M0 — Know Your Instrument</option>
+                <option value="M1">M1 — Model Explorer</option>
+                <option value="M2">M2 — API Builder</option>
+                <option value="M3">M3 — RAG & Memory Architect</option>
+                <option value="M4">M4 — Agent Architect</option>
+                <option value="M5">M5 — Deploy & Monetize</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-save-log" class="mt-5 w-full py-3 rounded-xl text-sm font-bold text-white bg-accent-blue btn-hover flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            💾 Save Observation
+          </button>
+        </div>
+
+        <!-- Log Entry List -->
+        <div class="mt-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-txt-primary flex items-center gap-2">
+              <i data-lucide="scroll-text" class="w-5 h-5 text-accent-cyan"></i>
+              Saved Observations
+            </h2>
+            <button id="btn-clear-all" class="hidden text-xs font-medium text-danger bg-danger/10 px-3 py-1.5 rounded-lg btn-hover transition-all flex items-center gap-1.5">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Clear All
+            </button>
+          </div>
+          <div id="log-entries-list" class="space-y-3"></div>
+          <div id="empty-log-state" class="text-center py-16">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-bg-elevated mb-4">
+              <i data-lucide="flask-conical" class="w-8 h-8 text-txt-dim"></i>
+            </div>
+            <p class="text-txt-muted font-medium">No observations yet.</p>
+            <p class="text-txt-dim text-sm mt-1">Run your first Ollama experiment and log what you see! 🔬</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="text-center text-xs text-txt-dim mt-12 pb-6">Made by Copilot</footer>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+      <div class="bg-bg-card rounded-2xl card-border p-6 max-w-sm w-full fade-slide-in">
+        <h3 id="confirm-title" class="text-base font-bold text-txt-primary mb-2">Confirm Delete</h3>
+        <p id="confirm-msg" class="text-sm text-txt-muted mb-5">This action cannot be undone.</p>
+        <div class="flex gap-3">
+          <button id="confirm-cancel" class="flex-1 py-2.5 rounded-lg text-sm font-medium bg-bg-elevated text-txt-muted btn-hover">Cancel</button>
+          <button id="confirm-ok" class="flex-1 py-2.5 rounded-lg text-sm font-bold bg-danger text-white btn-hover">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ==================== DATA ====================
+      const MILESTONES = [
+        {
+          id: 'M0', title: 'Know Your Instrument',
+          tasks: [
+            'Open Netdata dashboard and locate the System CPU chart',
+            'Run `ollama run llama3.1` and observe peak CPU usage',
+            'Record baseline RAM usage during idle vs. inference',
+            'Check iowait during model load — note if >20%',
+            'Observe swap activity — confirm no swap during inference',
+            'Check Disk I/O spikes during model load',
+            'Run a second stress test and compare to your first baseline',
+            'Write your baseline fingerprint in the Observation Log'
+          ]
+        },
+        {
+          id: 'M1', title: 'Model Explorer',
+          tasks: [
+            'Pull and run `mistral` — record RAM and response time',
+            'Pull and run `codellama` — compare to mistral baseline',
+            'Pull and run `llava` — test with an image prompt',
+            'Pull and run `deepseek-coder` — test code explanation',
+            'Learn the difference between Q4 and Q8 quantization',
+            'Run same test prompt on 3 models — compare quality',
+            'Log findings for each model in Observation Log',
+            'Write a personal model selection decision (which model for which task)'
+          ]
+        },
+        {
+          id: 'M2', title: 'API Builder',
+          tasks: [
+            'Hit Ollama REST API with `curl` from the terminal',
+            'Write a Python script that calls Ollama API and prints response',
+            'Add user input to the Python script (accept a prompt)',
+            'Create a custom Modelfile with a persona and temperature',
+            'Build a document summarizer script (reads .txt, outputs bullets)',
+            'Test the summarizer with 3 different documents',
+            'Push code to a GitHub repository'
+          ]
+        },
+        {
+          id: 'M3', title: 'RAG & Memory Architect',
+          tasks: [
+            'Install Open WebUI or AnythingLLM and connect to Ollama',
+            'Upload a document and ask it 5 questions',
+            'Understand the chunking → embedding → vector DB pipeline',
+            'Watch Netdata during embedding generation — log CPU pattern',
+            'Build a RAG pipeline manually using Python + chromadb',
+            'Demo: chatbot that answers questions from a custom document',
+            'Record the demo (screen capture or notes) for portfolio'
+          ]
+        },
+        {
+          id: 'M4', title: 'Agent Architect',
+          tasks: [
+            'Install CrewAI and connect to local Ollama',
+            'Run the CrewAI "hello world" example',
+            'Build a 2-agent crew: Researcher + Editor',
+            'Watch Netdata during agent chain — log the burst CPU pattern',
+            'Build one business-relevant agent (FAQ, code review, or content)',
+            'Test the agent with 5 real-world inputs',
+            'Document the agent architecture in a README'
+          ]
+        },
+        {
+          id: 'M5', title: 'Deploy & Monetize',
+          tasks: [
+            'Package one project with a clean README and demo',
+            'Push all projects to GitHub with proper documentation',
+            'Write a LinkedIn post explaining your local AI stack',
+            'Identify one business or person who could benefit from your work',
+            'Pitch or demo your project to one real person',
+            'Collect feedback and define iteration 2',
+            'Decide: career path or business idea — write your next 90-day goal'
+          ]
+        }
+      ];
+
+      const TOTAL_TASKS = MILESTONES.reduce((sum, m) => sum + m.tasks.length, 0);
+
+      // ==================== PERSISTENCE (localStorage) ====================
+      function loadData(key, fallback) {
+        try {
+          const raw = localStorage.getItem('ai-tracker-' + key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch { return fallback; }
+      }
+      function saveData(key, val) {
+        try { localStorage.setItem('ai-tracker-' + key, JSON.stringify(val)); } catch {}
+      }
+
+      let taskStates = loadData('taskStates', {});
+      let taskNotes = loadData('taskNotes', {});
+      let observations = loadData('observations', []);
+      let expandedMilestones = loadData('expanded', { M0: true });
+
+      function saveAll() {
+        saveData('taskStates', taskStates);
+        saveData('taskNotes', taskNotes);
+        saveData('observations', observations);
+        saveData('expanded', expandedMilestones);
+      }
+
+      // ==================== MILESTONE STATUS ====================
+      function getMilestoneStats(mIdx) {
+        const m = MILESTONES[mIdx];
+        let done = 0;
+        m.tasks.forEach((_, tIdx) => { if (taskStates[`${mIdx}-${tIdx}`]) done++; });
+        return { done, total: m.tasks.length, complete: done === m.tasks.length };
+      }
+
+      function isMilestoneUnlocked(mIdx) {
+        if (mIdx === 0) return true;
+        return getMilestoneStats(mIdx - 1).complete;
+      }
+
+      function getOverallProgress() {
+        let done = 0;
+        MILESTONES.forEach((m, mIdx) => {
+          m.tasks.forEach((_, tIdx) => { if (taskStates[`${mIdx}-${tIdx}`]) done++; });
+        });
+        return { done, total: TOTAL_TASKS, pct: Math.round((done / TOTAL_TASKS) * 100) };
+      }
+
+      // ==================== RENDER MILESTONES ====================
+      function renderMilestones() {
+        const container = document.getElementById('milestones-container');
+        container.innerHTML = '';
+        MILESTONES.forEach((m, mIdx) => {
+          const stats = getMilestoneStats(mIdx);
+          const unlocked = isMilestoneUnlocked(mIdx);
+          const isExpanded = expandedMilestones[m.id] || false;
+          let statusClass, statusText;
+          if (stats.complete) { statusClass = 'status-complete'; statusText = '✅ Complete'; }
+          else if (!unlocked) { statusClass = 'status-locked'; statusText = '🔒 Locked'; }
+          else if (stats.done > 0) { statusClass = 'status-progress'; statusText = '🔄 In Progress'; }
+          else { statusClass = 'status-progress'; statusText = '🔄 Ready'; }
+          const miniPct = Math.round((stats.done / stats.total) * 100);
+          const card = document.createElement('div');
+          card.className = 'bg-bg-card rounded-2xl card-border overflow-hidden transition-all duration-200';
+          if (!unlocked && !stats.complete) card.style.opacity = '0.55';
+          let tasksHTML = '';
+          m.tasks.forEach((task, tIdx) => {
+            const key = `${mIdx}-${tIdx}`;
+            const checked = taskStates[key] || false;
+            const note = taskNotes[key] || '';
+            const noteOpen = note.length > 0;
+            tasksHTML += `
+              <div class="flex items-start gap-3 py-2.5 px-1 group" data-task-key="${key}">
+                <input type="checkbox" class="task-cb mt-0.5" data-key="${key}" ${checked ? 'checked' : ''} ${!unlocked && !stats.complete ? 'disabled' : ''} />
+                <div class="flex-1 min-w-0">
+                  <span class="text-sm ${checked ? 'line-through text-txt-dim' : 'text-txt-secondary'} transition-colors">${task}</span>
+                  <div class="note-area ${noteOpen ? 'open' : ''}" data-note-area="${key}">
+                    <textarea class="metric-input text-xs mt-2 !min-h-[60px]" data-note-input="${key}" placeholder="Add a note...">${note}</textarea>
+                  </div>
+                </div>
+                <button class="note-toggle-btn opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-lg hover:bg-bg-elevated" data-note-toggle="${key}" title="Toggle note" ${!unlocked && !stats.complete ? 'disabled' : ''}>
+                  <i data-lucide="sticky-note" class="w-3.5 h-3.5 ${noteOpen ? 'text-accent-cyan' : 'text-txt-dim'}"></i>
+                </button>
+              </div>`;
+          });
+          let celebrationHTML = stats.complete
+            ? `<div class="celebration-banner rounded-xl p-3 mt-3 text-center relative overflow-hidden"><span class="text-sm font-bold text-white">🎉 Milestone Complete!</span></div>`
+            : '';
+          const miniBarColor = stats.complete ? 'bg-success' : stats.done > 0 ? 'bg-accent-blue' : 'bg-bg-elevated';
+          card.innerHTML = `
+            <div class="milestone-header cursor-pointer px-5 py-4 flex items-center gap-3 hover:bg-white/[0.02] transition-colors" data-milestone="${mIdx}">
+              <div class="flex-shrink-0 w-10 h-10 rounded-xl ${stats.complete ? 'bg-success/20 text-success' : unlocked ? 'bg-accent-blue/20 text-accent-blue' : 'bg-bg-elevated text-txt-dim'} flex items-center justify-center font-bold text-sm">${m.id}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm md:text-base font-bold text-txt-primary truncate">${m.title}</h3>
+                  <span class="${statusClass} text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">${statusText}</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1.5">
+                  <div class="flex-1 h-1.5 rounded-full bg-bg-elevated overflow-hidden max-w-[120px]">
+                    <div class="${miniBarColor} h-full rounded-full transition-all duration-500" style="width:${miniPct}%"></div>
+                  </div>
+                  <span class="text-[11px] text-txt-dim tabular-nums">${stats.done}/${stats.total}</span>
+                </div>
+              </div>
+              <i data-lucide="chevron-down" class="w-5 h-5 text-txt-dim chevron-icon ${isExpanded ? 'rotated' : ''} flex-shrink-0"></i>
+            </div>
+            <div class="milestone-body ${isExpanded ? 'expanded' : ''}">
+              <div class="px-5 pb-5 pt-1 border-t border-white/[0.04]">
+                <div class="divide-y divide-white/[0.04]">${tasksHTML}</div>
+                ${celebrationHTML}
+              </div>
+            </div>`;
+          container.appendChild(card);
+        });
+        lucide.createIcons();
+        updateOverallProgress();
+        bindMilestoneEvents();
+      }
+
+      function bindMilestoneEvents() {
+        document.querySelectorAll('.milestone-header').forEach(header => {
+          header.addEventListener('click', () => {
+            const mIdx = parseInt(header.dataset.milestone);
+            const mId = MILESTONES[mIdx].id;
+            expandedMilestones[mId] = !expandedMilestones[mId];
+            saveAll(); renderMilestones();
+          });
+        });
+        document.querySelectorAll('.task-cb').forEach(cb => {
+          cb.addEventListener('change', () => {
+            taskStates[cb.dataset.key] = cb.checked;
+            saveAll(); renderMilestones();
+          });
+        });
+        document.querySelectorAll('.note-toggle-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const area = document.querySelector(`[data-note-area="${btn.dataset.noteToggle}"]`);
+            area.classList.toggle('open');
+            if (area.classList.contains('open')) area.querySelector('textarea').focus();
+          });
+        });
+        document.querySelectorAll('[data-note-input]').forEach(ta => {
+          ta.addEventListener('input', () => { taskNotes[ta.dataset.noteInput] = ta.value; saveAll(); });
+        });
+      }
+
+      function updateOverallProgress() {
+        const { done, total, pct } = getOverallProgress();
+        document.getElementById('progress-label').textContent = `${done} / ${total} tasks`;
+        document.getElementById('progress-pct').textContent = `${pct}%`;
+        document.getElementById('overall-progress-bar').style.width = `${pct}%`;
+      }
+
+      // ==================== TABS ====================
+      document.getElementById('tab-milestones').addEventListener('click', () => {
+        document.getElementById('tab-milestones').className = document.getElementById('tab-milestones').className.replace('tab-inactive', 'tab-active');
+        document.getElementById('tab-observations').className = document.getElementById('tab-observations').className.replace('tab-active', 'tab-inactive');
+        document.getElementById('view-milestones').classList.remove('hidden');
+        document.getElementById('view-observations').classList.add('hidden');
+      });
+      document.getElementById('tab-observations').addEventListener('click', () => {
+        document.getElementById('tab-observations').className = document.getElementById('tab-observations').className.replace('tab-inactive', 'tab-active');
+        document.getElementById('tab-milestones').className = document.getElementById('tab-milestones').className.replace('tab-active', 'tab-inactive');
+        document.getElementById('view-observations').classList.remove('hidden');
+        document.getElementById('view-milestones').classList.add('hidden');
+        renderObservations();
+      });
+
+      // ==================== TOGGLES ====================
+      document.querySelectorAll('.toggle-track').forEach(toggle => {
+        toggle.addEventListener('click', () => {
+          const isActive = toggle.dataset.value === 'yes';
+          toggle.dataset.value = isActive ? 'no' : 'yes';
+          toggle.classList.toggle('active', !isActive);
+        });
+      });
+
+      // ==================== OBSERVATION LOG ====================
+      document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+
+      function resetLogForm() {
+        ['log-name','log-notes'].forEach(id => document.getElementById(id).value = '');
+        ['log-model','log-milestone'].forEach(id => document.getElementById(id).selectedIndex = 0);
+        ['log-cpu','log-iowait','log-ram','log-gpu','log-vram','log-gputemp'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+        document.querySelectorAll('.toggle-track').forEach(t => { t.dataset.value = 'no'; t.classList.remove('active'); });
+      }
+
+      document.getElementById('btn-save-log').addEventListener('click', () => {
+        const name = document.getElementById('log-name').value.trim();
+        if (!name) {
+          document.getElementById('log-name').style.borderColor = '#ef4444';
+          setTimeout(() => { document.getElementById('log-name').style.borderColor = ''; }, 2000);
+          return;
+        }
+        observations.unshift({
+          id: Date.now(), name,
+          model: document.getElementById('log-model').value,
+          date: document.getElementById('log-date').value,
+          cpu: document.getElementById('log-cpu').value,
+          iowait: document.getElementById('log-iowait').value,
+          ram: document.getElementById('log-ram').value,
+          gpu: document.getElementById('log-gpu').value,
+          vram: document.getElementById('log-vram').value,
+          gputemp: document.getElementById('log-gputemp').value,
+          swap: document.getElementById('toggle-swap').dataset.value,
+          diskio: document.getElementById('toggle-diskio').dataset.value,
+          notes: document.getElementById('log-notes').value,
+          milestone: document.getElementById('log-milestone').value
+        });
+        saveAll(); resetLogForm(); renderObservations();
+      });
+
+      function metricBadge(label, value, unit) {
+        const display = value !== '' && value !== undefined ? `${value}${unit}` : '—';
+        return `<div class="bg-bg-elevated rounded-lg px-2.5 py-1.5 text-center">
+          <div class="text-[10px] text-txt-dim">${label}</div>
+          <div class="text-xs font-bold text-txt-secondary tabular-nums mt-0.5">${display}</div>
+        </div>`;
+      }
+
+      function escHtml(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+      function renderObservations() {
+        const list = document.getElementById('log-entries-list');
+        const empty = document.getElementById('empty-log-state');
+        const clearBtn = document.getElementById('btn-clear-all');
+        if (observations.length === 0) { list.innerHTML = ''; empty.classList.remove('hidden'); clearBtn.classList.add('hidden'); return; }
+        empty.classList.add('hidden'); clearBtn.classList.remove('hidden');
+        const mColors = { M0:'bg-accent-blue/20 text-accent-blue', M1:'bg-purple-500/20 text-purple-400', M2:'bg-accent-cyan/20 text-accent-cyan', M3:'bg-warning/20 text-warning', M4:'bg-pink-500/20 text-pink-400', M5:'bg-success/20 text-success' };
+        list.innerHTML = observations.map(e => `
+          <div class="log-card bg-bg-card rounded-xl card-border p-4 md:p-5" data-entry-id="${e.id}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="text-sm font-bold text-txt-primary">${escHtml(e.name)}</h4>
+                  <span class="${mColors[e.milestone]||'bg-bg-elevated text-txt-muted'} text-[10px] font-bold px-2 py-0.5 rounded-full">${e.milestone}</span>
+                </div>
+                <div class="flex items-center gap-3 mt-1 text-[11px] text-txt-dim">
+                  <span>${e.date||'—'}</span>${e.model?`<span class="text-txt-muted">· ${escHtml(e.model)}</span>`:''}
+                </div>
+              </div>
+              <button class="delete-entry-btn p-2 rounded-lg hover:bg-danger/10 text-txt-dim hover:text-danger transition-colors" data-delete-id="${e.id}">
+                <i data-lucide="trash-2" class="w-4 h-4 pointer-events-none"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 md:grid-cols-6 gap-2 mt-3">
+              ${metricBadge('CPU',e.cpu,'%')}${metricBadge('iowait',e.iowait,'%')}${metricBadge('RAM',e.ram,'GB')}
+              ${metricBadge('GPU',e.gpu,'%')}${metricBadge('VRAM',e.vram,'GB')}${metricBadge('Temp',e.gputemp,'°C')}
+            </div>
+            <div class="flex gap-3 mt-2 text-[11px]">
+              <span class="${e.swap==='yes'?'text-warning':'text-txt-dim'}">Swap: ${e.swap==='yes'?'Yes ⚠️':'No'}</span>
+              <span class="${e.diskio==='yes'?'text-warning':'text-txt-dim'}">Disk I/O Spike: ${e.diskio==='yes'?'Yes ⚠️':'No'}</span>
+            </div>
+            ${e.notes?`<p class="mt-3 text-xs text-txt-muted leading-relaxed bg-bg-elevated rounded-lg p-3">${escHtml(e.notes)}</p>`:''}
+          </div>`).join('');
+        lucide.createIcons(); bindDeleteEvents();
+      }
+
+      // ==================== DELETE / CLEAR ====================
+      let pendingDeleteAction = null;
+      function showConfirm(title, msg, action) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-msg').textContent = msg;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+        pendingDeleteAction = action;
+      }
+      document.getElementById('confirm-cancel').addEventListener('click', () => { document.getElementById('confirm-modal').classList.add('hidden'); pendingDeleteAction = null; });
+      document.getElementById('confirm-ok').addEventListener('click', () => { if (pendingDeleteAction) pendingDeleteAction(); document.getElementById('confirm-modal').classList.add('hidden'); pendingDeleteAction = null; });
+      document.getElementById('confirm-modal').addEventListener('click', (e) => { if (e.target === document.getElementById('confirm-modal')) { document.getElementById('confirm-modal').classList.add('hidden'); pendingDeleteAction = null; } });
+
+      function bindDeleteEvents() {
+        document.querySelectorAll('.delete-entry-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = parseInt(btn.dataset.deleteId);
+            showConfirm('Delete Observation', 'Are you sure? This cannot be undone.', () => {
+              observations = observations.filter(o => o.id !== id); saveAll(); renderObservations();
+            });
+          });
+        });
+      }
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        showConfirm('Clear All Observations', 'This will permanently delete all saved observations. Continue?', () => { observations = []; saveAll(); renderObservations(); });
+      });
+
+      // ==================== INIT ====================
+      renderMilestones();
+      lucide.createIcons();
+    </script>
+  </body>
+</html>
